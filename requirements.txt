@@ -1,0 +1,12 @@
+pandas
+numpy
+h3
+scikit-learn
+matplotlib
+requests
+Pillow
+folium
+tqdm
+Flask
+torch
+torchvision

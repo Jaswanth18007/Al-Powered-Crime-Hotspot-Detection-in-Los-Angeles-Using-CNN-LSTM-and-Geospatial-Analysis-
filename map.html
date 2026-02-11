@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>LA Crime Risk Predictor</title>
+    <style>
+        html, body, #map {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        /* ---- Legend styles ---- */
+        #legend {
+            position: absolute;
+            bottom: 30px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.25);
+        }
+        #legend h3 {
+            margin: 0 0 6px 0;
+            font-size: 14px;
+        }
+        #legend .item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+        #legend .swatch {
+            width: 14px;
+            height: 14px;
+            margin-right: 6px;
+            border: 1px solid #555;
+        }
+        /* ---- Info panel styles ---- */
+        #info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 220px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.4em;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.25);
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <!-- Legend overlay -->
+    <div id="legend">
+        <h3>Risk Levels</h3>
+        <div class="item"><span class="swatch" style="background:#33cc33;"></span>Low</div>
+        <div class="item"><span class="swatch" style="background:#ffcc00;"></span>Medium</div>
+        <div class="item"><span class="swatch" style="background:#ff3333;"></span>High</div>
+    </div>
+    <!-- Info panel -->
+    <div id="info">Click on the map to view risk information.</div>
+
+    <script>
+        const backendUrl = "/predict"; // same origin as Flask
+        const colorMap = {"Low": "#33cc33", "Medium": "#ffcc00", "High": "#ff3333"};
+
+        function initMap() {
+            const laCenter = { lat: 34.0522, lng: -118.2437 };
+            const map = new google.maps.Map(document.getElementById("map"), {
+                zoom: 11,
+                center: laCenter,
+            });
+
+            map.addListener("click", (e) => {
+                const lat = e.latLng.lat();
+                const lon = e.latLng.lng();
+
+                fetch(backendUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ lat: lat, lon: lon })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) {
+                        document.getElementById("info").innerHTML = "Error contacting backend.";
+                        return;
+                    }
+
+                    const risk = data.risk_level;
+                    const crime = data.common_crime;
+                    const conf = data.confidence;
+
+                    // Update info panel
+                    document.getElementById("info").innerHTML =
+                        `<b>Selected Location</b><br/>
+                        Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)}<br/>
+                        Risk: <span style='color:${colorMap[risk]};font-weight:bold;'>${risk}</span><br/>
+                        Common crime: ${crime}<br/>
+                        Confidence: ${conf}`;
+
+                    new google.maps.Marker({
+                        position: { lat: lat, lng: lon },
+                        map: map,
+                        title: `Risk: ${risk}`,
+                        icon: {
+                            path: google.maps.SymbolPath.CIRCLE,
+                            scale: 6,
+                            fillColor: colorMap[risk] || "#000000",
+                            fillOpacity: 0.9,
+                            strokeWeight: 1,
+                            strokeColor: "#ffffff"
+                        }
+                    });
+                })
+                .catch(err => {
+                    console.error(err);
+                    document.getElementById("info").innerHTML = "Error contacting backend.";
+                });
+            });
+        }
+
+        window.initMap = initMap;
+    </script>
+
+    <!-- ✅ FIXED: Added callback=initMap -->
+    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCy3GXjY6R7Xka921zrpTUZksQ0T7ORRRQ&callback=initMap" async defer></script>
+</body>
+</html>
